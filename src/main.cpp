@@ -226,8 +226,8 @@ void finish(const char* msg, uint16_t color) {
 }
 
 // ---------- Menu ----------
-const int MENU_ITEMS = 5;
-const char* const MENU_LABELS[MENU_ITEMS] = {"Instr", "Tuning", "Mode", "Motor", "Test"};
+const int MENU_ITEMS = 4;
+const char* const MENU_LABELS[MENU_ITEMS] = {"Instr", "Tuning", "Mode", "Motor"};
 
 int wrap(int v, int n) { return (v % n + n) % n; }
 
@@ -237,7 +237,6 @@ void drawMenuRows() {
     tuning().name,
     cfg.manual ? "Manual" : "Auto",
     cfg.motorOn ? "On" : "Off",
-    "< > 1/4 turn",
   };
   displayMenuRows(menuItem, MENU_LABELS, values, MENU_ITEMS);
 }
@@ -255,10 +254,6 @@ void changeMenuValue(int delta) {
       break;
     case 2: cfg.manual  = !cfg.manual;  break;
     case 3: cfg.motorOn = !cfg.motorOn; break;
-    case 4:   // motor test: quarter turn either way, ignores all tuning logic
-      Serial.printf("Motor test: %+d steps\n", delta * STEPS_PER_REV / 4);
-      motorMove(delta * STEPS_PER_REV / 4);
-      break;
   }
 }
 
@@ -519,7 +514,7 @@ void calibrateNoise() {
 void setup() {
   Serial.begin(115200);
   Serial.setTxTimeoutMs(0);   // never stall the program if no one is reading serial
-  rgbLedWrite(RGB_BUILTIN, 0, 0, 0);   // turn off the onboard RGB LED (GPIO48) and keep its pin driven, so motor noise can't light it
+  neopixelWrite(RGB_BUILTIN, 0, 0, 0);   // turn off the onboard RGB LED (GPIO48) and keep its pin driven, so motor noise can't light it
   motorInit();
   displayInit();
   buttonsInit();

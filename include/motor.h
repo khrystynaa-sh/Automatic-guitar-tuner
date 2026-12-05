@@ -1,13 +1,15 @@
 #pragma once
 #include <stdint.h>
 
-constexpr int STEPS_PER_REV = 4096;  // half-steps per output turn (28BYJ-48)
+// MG996R 360 servo: one "step" = 1 ms of turning (MS_PER_STEP in motor.cpp).
+// Only used to size the safety limit in main.cpp.
+constexpr int STEPS_PER_REV = 4096;
 
-// Set up the motor pins and the step timer.
+// Set up the servo PWM and the timer.
 void motorInit();
 
-// Start turning by `steps` half-steps (negative = other direction).
-// Returns immediately; a hardware timer steps the motor in the background.
+// Turn for `steps` ms (negative = the other direction).
+// Returns immediately; a timer drives the servo in the background.
 void motorMove(int steps);
 
 // Stop the motor as soon as possible.
