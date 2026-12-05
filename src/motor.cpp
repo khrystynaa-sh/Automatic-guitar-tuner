@@ -13,8 +13,8 @@ static const int SERVO_PIN = 10;
 
 // Calibrated on our servo. Re-check if the servo is replaced.
 static const int STOP_US = 925;    // shaft stands still
-static const int CW_US   = 825;    // clockwise, moderate speed
-static const int CCW_US  = 1025;   // counter-clockwise, moderate speed
+static const int CW_US   = 625;    // clockwise, moderate speed
+static const int CCW_US  = 1225;   // counter-clockwise, moderate speed
 
 static const int MS_PER_STEP = 1;   // motorMove(100) turns for ~100 ms
 static const int RAMP_MS     = 40;  // soft start: avoids the current spike that reset the ESP
