@@ -4,9 +4,9 @@
 #include <driver/i2s.h>
 #include "dsps_fft2r.h"
 
-#define MIC_SD   1
-#define MIC_SCK  2
-#define MIC_WS   41
+#define MIC_SD   11
+#define MIC_SCK  12
+#define MIC_WS   13
 
 static const int   I2S_FS     = 44100;
 static const int   FFT_N      = 4096;   // >= 2*window, so the autocorrelation doesn't wrap
