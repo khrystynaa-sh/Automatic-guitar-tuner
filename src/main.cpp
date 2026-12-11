@@ -50,6 +50,11 @@ const float    BATT_WARN_V  = 3.60f;   // show the battery line in yellow
 const float    BATT_LOW_V   = 3.40f;   // below this the motor is blocked
 const float    BATT_OK_V    = 3.50f;   // motor allowed again above this
 
+// ---------- Chromatic tuner ----------
+const float CHROM_MIN_HZ = 40;     // ~E1, low bass string
+const float CHROM_MAX_HZ = 1000;   // ~B5, above the highest ukulele/guitar notes
+const int   CHROM_SWITCH_FRAMES = 3;   // same new note N frames in a row -> switch to it
+
 const bool DEBUG = true;
 const int  DEBUG_EVERY = 4;            // print every Nth frame (~5 lines/s)
 
@@ -60,6 +65,7 @@ struct Settings {
   uint8_t manual  = 0;   // 0 = auto, 1 = manual
   uint8_t motorOn = 1;
   uint8_t string  = 0;   // index into tuning notes, manual mode
+  uint8_t chrom   = 0;   // 1 = chromatic tuner (any note, motor never moves)
 } cfg;
 
 Preferences prefs;
@@ -75,6 +81,7 @@ void loadSettings() {
   cfg.manual  = prefs.getUChar("manual", 0);
   cfg.motorOn = prefs.getUChar("motor", 1);
   cfg.string  = prefs.getUChar("string", 0);
+  cfg.chrom   = prefs.getUChar("chrom", 0) ? 1 : 0;
   if (cfg.instr >= INSTRUMENT_COUNT)       cfg.instr = 0;
   if (cfg.tuning >= instrument().count)    cfg.tuning = 0;
   if (cfg.string >= tuning().count)        cfg.string = 0;
@@ -88,6 +95,7 @@ void saveSettings() {
   prefs.putUChar("manual", cfg.manual);
   prefs.putUChar("motor", cfg.motorOn);
   prefs.putUChar("string", cfg.string);
+  prefs.putUChar("chrom", cfg.chrom);
 }
 
 void applySettings() {
@@ -97,10 +105,12 @@ void applySettings() {
     lo = min(lo, f);
     hi = max(hi, f);
   }
+  if (cfg.chrom) { lo = CHROM_MIN_HZ / 0.8f; hi = CHROM_MAX_HZ / 1.4f; }
   audioSetRange(lo * 0.8f, hi * 1.4f);
   Serial.printf("Settings: %s / %s / %s / motor %s  (search %.0f-%.0f Hz)\n",
-                instrument().name, tuning().name, cfg.manual ? "MANUAL" : "AUTO",
-                cfg.motorOn ? "ON" : "OFF", lo * 0.8f, hi * 1.4f);
+                instrument().name, tuning().name,
+                cfg.chrom ? "CHROMATIC" : cfg.manual ? "MANUAL" : "AUTO",
+                cfg.chrom ? "OFF" : cfg.motorOn ? "ON" : "OFF", lo * 0.8f, hi * 1.4f);
 }
 
 // ---------- Tuning state ----------
@@ -174,7 +184,10 @@ void updateBattery(bool force) {
 // ---------- Screens ----------
 void showIdleScreen() {
   static char buf[24];
-  if (cfg.manual) {
+  if (cfg.chrom) {
+    displayClearNote();
+    displayIdle("Play any note");
+  } else if (cfg.manual) {
     displayNote(tuning().notes[cfg.string].name, stringNum(cfg.string));
     snprintf(buf, sizeof(buf), "Play string %d", stringNum(cfg.string));
     displayIdle(buf);
@@ -186,12 +199,16 @@ void showIdleScreen() {
 
 void drawMainScreen() {
   displayClearAll();
-  displayHeader(instrument().name, tuning().name, cfg.manual, cfg.motorOn);
+  if (cfg.chrom) displayHeaderChromatic();
+  else           displayHeader(instrument().name, tuning().name, cfg.manual, cfg.motorOn);
   showIdleScreen();
   updateBattery(true);
 }
 
+void chromReset();
+
 void resetSession() {
+  chromReset();
   phase = IDLE;
   target = -1;
   candString = -1; candCount = 0;
@@ -235,8 +252,8 @@ void drawMenuRows() {
   const char* values[MENU_ITEMS] = {
     instrument().name,
     tuning().name,
-    cfg.manual ? "Manual" : "Auto",
-    cfg.motorOn ? "On" : "Off",
+    cfg.chrom ? "Chrom" : cfg.manual ? "Manual" : "Auto",
+    cfg.chrom ? "Off" : cfg.motorOn ? "On" : "Off",
   };
   displayMenuRows(menuItem, MENU_LABELS, values, MENU_ITEMS);
 }
@@ -252,8 +269,13 @@ void changeMenuValue(int delta) {
       cfg.tuning = wrap(cfg.tuning + delta, instrument().count);
       if (cfg.string >= tuning().count) cfg.string = 0;
       break;
-    case 2: cfg.manual  = !cfg.manual;  break;
-    case 3: cfg.motorOn = !cfg.motorOn; break;
+    case 2: {   // Auto -> Manual -> Chromatic -> Auto
+      int m = wrap((cfg.chrom ? 2 : cfg.manual ? 1 : 0) + delta, 3);
+      cfg.manual = (m == 1);
+      cfg.chrom  = (m == 2);
+      break;
+    }
+    case 3: if (!cfg.chrom) cfg.motorOn = !cfg.motorOn; break;
   }
 }
 
@@ -426,7 +448,61 @@ void handleQuiet() {
   if (silentSince && millis() - silentSince > REPLUCK_TIMEOUT_MS) resetSession();
 }
 
+// ---------- Chromatic tuner (listen only, never moves the motor) ----------
+const char* const SEMITONES[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+int   chromNote = -1, chromCand = -1, chromCandCount = 0, chromQuiet = 0;
+bool  chromActive = false, chromHaveSmooth = false;
+float chromCents = 0, chromF = 0;
+
+void chromReset() {
+  chromNote = -1; chromCand = -1; chromCandCount = 0; chromQuiet = 0;
+  chromActive = false; chromHaveSmooth = false;
+}
+
+void processChromatic(const AudioFrame& fr) {
+  float f = (fr.dbfs > (chromActive ? thOff : thOn)) ? fr.freq : 0;
+  if (f <= 0) {
+    // Keep the last reading on screen for ~QUIET_FRAMES, then clear it.
+    if (fr.dbfs < thOff && chromActive && ++chromQuiet >= QUIET_FRAMES) {
+      chromReset();
+      showIdleScreen();
+    }
+    return;
+  }
+  chromQuiet = 0;
+
+  float midiF = 69.0f + 12.0f * log2f(f / 440.0f);
+  int   note  = (int)lroundf(midiF);
+  float cents = (midiF - note) * 100.0f;
+
+  if (note != chromNote) {
+    // Don't jump on a single odd frame: the new note must repeat a few times.
+    if (chromNote >= 0 && note != chromCand) { chromCand = note; chromCandCount = 1; return; }
+    if (chromNote >= 0 && ++chromCandCount < CHROM_SWITCH_FRAMES) return;
+    chromNote = note;
+    chromHaveSmooth = false;
+  }
+  chromCand = -1; chromCandCount = 0;
+
+  if (!chromHaveSmooth) { chromCents = cents; chromF = f; chromHaveSmooth = true; }
+  else { chromCents += SMOOTH * (cents - chromCents); chromF += SMOOTH * (f - chromF); }
+  chromActive = true;
+
+  if (millis() - lastDraw < DISPLAY_INTERVAL_MS) return;
+  lastDraw = millis();
+
+  char name[8];
+  snprintf(name, sizeof(name), "%s%d", SEMITONES[wrap(note, 12)], note / 12 - 1);
+  bool ok = fabsf(chromCents) < IN_TUNE_CENTS;
+  displayChromNote(name);
+  displayReading(chromF, chromCents, ok ? COL_GREEN : COL_RED);
+  if (ok)                  displayStatus("IN TUNE", COL_GREEN);
+  else if (chromCents < 0) displayStatus("LOW - tighten", COL_RED);
+  else                     displayStatus("HIGH - loosen", COL_RED);
+}
+
 void processFrame(const AudioFrame& fr) {
+  if (cfg.chrom) { processChromatic(fr); return; }
   bool busy = motorBusy();
   if (DEBUG) {
     static int dbg = 0;

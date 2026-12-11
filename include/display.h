@@ -16,6 +16,10 @@ void displayClearAll();
 // Top two lines: instrument + mode, tuning + motor state.
 void displayHeader(const char* instrument, const char* tuning, bool manual, bool motorOn);
 
+// Chromatic mode: header and big note text like "C#4".
+void displayHeaderChromatic();
+void displayChromNote(const char* text);
+
 // Big note name and "String N". Only redraws if it changed.
 void displayNote(const char* name, int stringNum);
 void displayClearNote();
