@@ -2,7 +2,7 @@
 #include <Arduino.h>
 
 // Same order as the Button enum: MENU, PREV, NEXT, OK.
-static const int BTN_PINS[4] = {17, 18, 8, 3};
+static const int BTN_PINS[4] = {18, 17, 8, 3};
 static const int POLL_MS = 5;
 static const int DEBOUNCE_SAMPLES = 6;   // 6 x 5 ms = 30 ms stable
 

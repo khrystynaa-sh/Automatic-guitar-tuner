@@ -99,3 +99,7 @@ void motorStop() {
 bool motorBusy() { return busy; }
 
 uint32_t motorStoppedAt() { return stoppedAt; }
+
+void motorWritePulse(int us) { writePulse(us); }
+
+int motorStopUs() { return STOP_US; }

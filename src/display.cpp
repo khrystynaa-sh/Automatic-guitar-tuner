@@ -13,8 +13,8 @@
 
 static Adafruit_ST7789 tft(&SPI, TFT_CS, TFT_DC, TFT_RST);
 
-static const char* lastNoteName = nullptr;
-static int         lastNoteNum  = -1;
+static char        lastNoteName[8] = "";
+static char        lastNoteSub[24] = "";
 static char        lastStatus[24] = "";
 static uint16_t    lastStatusColor = 0;
 
@@ -27,8 +27,8 @@ static void centerText(const char* s, int y, int size, uint16_t color) {
 }
 
 static void resetCache() {
-  lastNoteName = nullptr;
-  lastNoteNum = -1;
+  lastNoteName[0] = '\0';
+  lastNoteSub[0] = '\0';
   lastStatus[0] = '\0';
 }
 
@@ -60,30 +60,25 @@ void displayClearAll() {
   resetCache();
 }
 
-void displayHeader(const char* instrument, const char* tuning, bool manual, bool motorOn) {
-  char buf[40];
+void displayHeader(const char* title, const char* subtitle) {
   tft.fillRect(0, 0, 240, 28, COL_BLACK);
-  snprintf(buf, sizeof(buf), "%s  %s", instrument, manual ? "MANUAL" : "AUTO");
-  centerText(buf, 2, 2, COL_YELLOW);
-  snprintf(buf, sizeof(buf), "%s  |  motor %s", tuning, motorOn ? "ON" : "OFF");
-  centerText(buf, 19, 1, COL_GREY);
+  centerText(title, 2, 2, COL_YELLOW);
+  centerText(subtitle, 19, 1, COL_GREY);
 }
 
-void displayNote(const char* name, int stringNum) {
-  if (name == lastNoteName && stringNum == lastNoteNum) return;
+void displayNote(const char* name, const char* sub) {
+  if (strcmp(name, lastNoteName) == 0 && strcmp(sub, lastNoteSub) == 0) return;
   tft.fillRect(0, 28, 240, 90, COL_BLACK);
   centerText(name, 32, 7, COL_WHITE);
-  char buf[16];
-  snprintf(buf, sizeof(buf), "String %d", stringNum);
-  centerText(buf, 96, 2, COL_WHITE);
-  lastNoteName = name;
-  lastNoteNum = stringNum;
+  centerText(sub, 96, 2, COL_WHITE);
+  strncpy(lastNoteName, name, sizeof(lastNoteName) - 1);
+  strncpy(lastNoteSub, sub, sizeof(lastNoteSub) - 1);
 }
 
 void displayClearNote() {
   tft.fillRect(0, 28, 240, 90, COL_BLACK);
-  lastNoteName = nullptr;
-  lastNoteNum = -1;
+  lastNoteName[0] = '\0';
+  lastNoteSub[0] = '\0';
 }
 
 void displayReading(float freq, float cents, uint16_t needleColor) {
@@ -149,7 +144,7 @@ void displayMenuOpen() {
 void displayMenuRows(int selected, const char* const labels[], const char* const values[], int n) {
   char buf[32];
   for (int i = 0; i < n; i++) {
-    int y = 44 + i * 30;
+    int y = 38 + i * 26;   // up to 6 rows above the help text at y = 200
     tft.fillRect(0, y - 2, 240, 20, COL_BLACK);
     snprintf(buf, sizeof(buf), "%c%-6s %s", i == selected ? '>' : ' ', labels[i], values[i]);
     tft.setTextSize(2);
@@ -157,4 +152,12 @@ void displayMenuRows(int selected, const char* const labels[], const char* const
     tft.setCursor(0, y);
     tft.print(buf);
   }
+}
+
+void displayText(const char* s, int y, int size, uint16_t color) {
+  centerText(s, y, size, color);
+}
+
+void displayFillRect(int x, int y, int w, int h, uint16_t color) {
+  tft.fillRect(x, y, w, h, color);
 }

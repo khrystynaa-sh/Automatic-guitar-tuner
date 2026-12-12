@@ -3,8 +3,8 @@
 #include <Wire.h>
 #include <Adafruit_INA219.h>
 
-#define INA_SDA 9
-#define INA_SCL 14
+#define INA_SDA 14
+#define INA_SCL 9
 
 // On our board the battery is wired to VIN- (current reads negative while
 // discharging). Set to false if VIN+ goes to the battery instead.

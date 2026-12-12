@@ -20,3 +20,10 @@ bool motorBusy();
 
 // millis() when the motor last stopped.
 uint32_t motorStoppedAt();
+
+// Servo test bench only: output a raw pulse width in us (0 = signal off).
+// Don't call while motorBusy().
+void motorWritePulse(int us);
+
+// Calibrated pulse width at which the shaft stands still (STOP_US).
+int motorStopUs();

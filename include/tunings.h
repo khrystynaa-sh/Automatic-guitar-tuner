@@ -25,6 +25,8 @@ struct Instrument {
 extern const Instrument INSTRUMENTS[];
 extern const uint8_t    INSTRUMENT_COUNT;
 
-inline float noteFreq(const Note& n) {
-  return 440.0f * powf(2.0f, (n.midi - 69) / 12.0f);
+inline float midiFreq(int midi) {
+  return 440.0f * powf(2.0f, (midi - 69) / 12.0f);
 }
+
+inline float noteFreq(const Note& n) { return midiFreq(n.midi); }

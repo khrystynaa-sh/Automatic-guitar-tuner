@@ -13,11 +13,12 @@ constexpr uint16_t COL_GREY   = 0xC618;
 void displayInit();
 void displayClearAll();
 
-// Top two lines: instrument + mode, tuning + motor state.
-void displayHeader(const char* instrument, const char* tuning, bool manual, bool motorOn);
+// Top two lines: a big title (e.g. instrument + mode) and a small line under it.
+void displayHeader(const char* title, const char* subtitle);
 
-// Big note name and "String N". Only redraws if it changed.
-void displayNote(const char* name, int stringNum);
+// Big note name and a smaller line under it ("String 6", "Octave 4").
+// Only redraws if something changed.
+void displayNote(const char* name, const char* sub);
 void displayClearNote();
 
 // "110.2 Hz  +3 c" line plus the needle scale.
@@ -36,3 +37,7 @@ void displayBattery(int percent, uint16_t color, bool charging);
 // Settings menu: call Open once, then Rows whenever something changes.
 void displayMenuOpen();
 void displayMenuRows(int selected, const char* const labels[], const char* const values[], int n);
+
+// Generic drawing helpers (used by the servo test program).
+void displayText(const char* s, int y, int size, uint16_t color);   // centred
+void displayFillRect(int x, int y, int w, int h, uint16_t color);
